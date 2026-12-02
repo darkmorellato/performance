@@ -1,4 +1,4 @@
-import { STORE_CONFIG, allStoreNames } from './config.js';
+import { STORE_CONFIG, allStoreNames, isStoreActiveInMonth } from './config.js';
 import {
     setupExportPanel,
     buildNarrative,
@@ -546,19 +546,22 @@ import {
 
     const updateSummaryMetrics = (data, chart = null) => {
         let total = 0;
+        let months = 0;
         const visibleStores = chart
             ? allStoreNames.filter((_, i) => chart.isDatasetVisible(i))
             : allStoreNames;
 
         for (let i = 0; i < data.length; i++) {
             const row = data[i];
+            if (!visibleStores.some((store) => isStoreActiveInMonth(store, row.MES))) continue;
+            months++;
             for (let j = 0; j < visibleStores.length; j++) {
                 const v = parseFloat(row[visibleStores[j]]);
                 if (!isNaN(v)) total += v;
             }
         }
         animateCounter(DOM.totalSales, total, 1000);
-        animateCounter(DOM.averageSales, data.length > 0 ? total / data.length : 0, 1000);
+        animateCounter(DOM.averageSales, months > 0 ? total / months : 0, 1000);
     };
 
     // Aplica as cores originais da marca em todas as linhas e bolinhas visíveis
@@ -609,12 +612,15 @@ import {
             return { datasetIndex: -1, pointIndex: -1 };
         }
 
+        const monthIndex = chart.scales.x.getValueForPixel(mx);
+        const hoveredMonth = state.allValidData[Math.min(Math.max(monthIndex, 0), state.allValidData.length - 1)]?.MES;
         let minDistance = Infinity;
         let bestDatasetIndex = -1;
         let bestPointIndex = -1;
 
         for (let dsIndex = 0; dsIndex < chart.data.datasets.length; dsIndex++) {
             if (!chart.isDatasetVisible(dsIndex)) continue;
+            if (!isStoreActiveInMonth(chart.data.datasets[dsIndex].storeName, hoveredMonth)) continue;
             const meta = chart.getDatasetMeta(dsIndex);
             if (!meta || !meta.data || meta.data.length === 0) continue;
 
@@ -961,6 +967,7 @@ import {
 
     const createCustomLegend = (chart) => {
         try {
+            const latestMonth = state.allValidData.at(-1).MES;
             const existingLegend = document.getElementById('custom-legend');
             if (existingLegend) existingLegend.remove();
 
@@ -1012,8 +1019,10 @@ import {
                 const badgeEl = document.getElementById('activeStoresBadge');
                 if (!activeEl) return;
 
-                const visibleCount = allStoreNames.filter((_, i) => chart.isDatasetVisible(i)).length;
-                const text = visibleCount === 1 ? '1 Loja Ativa' : `${visibleCount} Lojas Ativas`;
+                const activeCount = allStoreNames.filter((store, i) =>
+                    chart.isDatasetVisible(i) && isStoreActiveInMonth(store, latestMonth)
+                ).length;
+                const text = activeCount === 1 ? '1 Loja Ativa' : `${activeCount} Lojas Ativas`;
                 if (activeEl.textContent !== text) {
                     activeEl.textContent = text;
                     if (badgeEl) {
@@ -1093,7 +1102,10 @@ import {
                 if (!img) return;
                 const cfg = STORE_CONFIG[store];
                 const displayName = cfg?.shortName || store;
-                const btn = makeCircle(img.src, displayName, store, cfg?.borderColor);
+                const title = isStoreActiveInMonth(store, latestMonth)
+                    ? displayName
+                    : `${displayName} (encerrada)`;
+                const btn = makeCircle(img.src, title, store, cfg?.borderColor);
                 btn.style.animationDelay = (0.55 + idx * 0.07) + 's';
 
                 // Lógica de Comparação Dinâmica Multi-Seleção:
@@ -1379,6 +1391,9 @@ import {
                     continue;
                 }
                 seenLabels.add(label);
+                for (const store of allStoreNames) {
+                    if (!isStoreActiveInMonth(store, row.MES)) row[store] = null;
+                }
                 validRows.push(row);
                 labels.push(label);
             }

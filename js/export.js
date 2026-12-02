@@ -1,4 +1,4 @@
-import { STORE_CONFIG, allStoreNames } from './config.js';
+import { STORE_CONFIG, allStoreNames, isStoreActiveInMonth } from './config.js';
 
 /* ============================================
    EXPORTAÇÃO DE RELATÓRIOS POR LOJA
@@ -108,10 +108,11 @@ export const computeStoreStats = (store, data, labels) => {
     const cfg = STORE_CONFIG[store] || {};
     const meta = cfg.target || 65;
 
-    const points = labels.map((label, idx) => {
+    const points = labels.flatMap((label, idx) => {
         const row = data[idx] || {};
+        if (!isStoreActiveInMonth(store, row.MES)) return [];
         const raw = parseFloat(row[store]);
-        return { label, value: Number.isNaN(raw) ? null : raw, achievement: null, delta: null };
+        return [{ label, value: Number.isNaN(raw) ? null : raw, achievement: null, delta: null }];
     });
 
     let prevValue = null;

@@ -14,6 +14,7 @@ export const STORE_CONFIG = Object.freeze({
     'Miplace Kassouf': Object.freeze({
         shortName: 'Kassouf',
         target: 65,
+        inactiveFrom: '2026-11',
         color: 'rgba(233, 116, 81, 0.10)',   // #E97451 fill (Burnt Sienna)
         borderColor: '#E97451',
         logo: 'img/Miplace Kassouf.png'
@@ -42,3 +43,8 @@ export const STORE_CONFIG = Object.freeze({
 });
 
 export const allStoreNames = Object.freeze(Object.keys(STORE_CONFIG));
+
+export const isStoreActiveInMonth = (store, date) => {
+    const inactiveFrom = STORE_CONFIG[store]?.inactiveFrom;
+    return !inactiveFrom || !date || date.slice(0, 7) < inactiveFrom;
+};
